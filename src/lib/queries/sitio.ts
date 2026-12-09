@@ -1,5 +1,6 @@
 import { createPublicSupabaseClient } from '@/lib/supabase/public'
 import type { Contenido, LineaWeb, ProductoWeb } from '@/types/sitio'
+import { lineaDeProducto } from '@/lib/sitio/portafolio'
 
 /**
  * Consultas del SITIO WEB PUBLICO.
@@ -217,5 +218,47 @@ export async function contarProductosWeb(): Promise<number> {
     return count ?? 0
   } catch {
     return 0
+  }
+}
+
+/** Referencia resumida para listados (líneas y "más productos") */
+export interface ReferenciaWeb {
+  slug: string
+  nombre: string
+  codigo: string
+  marca: string | null
+  imagen_url: string | null
+  linea: string | null
+}
+
+/**
+ * Todas las referencias publicadas, cada una con la línea del portafolio a la
+ * que pertenece. Así cualquier producto que se cree en el ERP aparece solo en
+ * la página de su línea y queda enlazado para Google.
+ */
+export async function obtenerReferenciasWeb(): Promise<ReferenciaWeb[]> {
+  try {
+    const supabase = createPublicSupabaseClient()
+    const { data } = await supabase
+      .from('catalogo_web')
+      .select('slug, codigo, nombre, marca, imagen_url, categoria_slug, categoria_nombre')
+      .order('destacado_web', { ascending: false })
+      .order('nombre', { ascending: true })
+      .limit(5000)
+    return (data ?? []).map((p) => ({
+      slug: String(p.slug ?? ''),
+      nombre: String(p.nombre ?? ''),
+      codigo: String(p.codigo ?? ''),
+      marca: (p.marca as string | null) ?? null,
+      imagen_url: (p.imagen_url as string | null) ?? null,
+      linea:
+        lineaDeProducto(
+          String(p.nombre ?? ''),
+          p.categoria_slug as string | null,
+          p.categoria_nombre as string | null
+        )?.slug ?? null,
+    })).filter((r) => r.slug)
+  } catch {
+    return []
   }
 }

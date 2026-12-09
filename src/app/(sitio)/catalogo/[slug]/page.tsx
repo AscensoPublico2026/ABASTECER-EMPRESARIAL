@@ -3,10 +3,12 @@ import Link from 'next/link'
 import { nombreLegible } from '@/lib/sitio/formato'
 import { notFound } from 'next/navigation'
 import { ChevronRight, ShieldCheck, Truck, ReceiptText, Info, ArrowRight } from 'lucide-react'
-import { obtenerContenidoSitio, obtenerProductoWeb } from '@/lib/queries/sitio'
-import { imagenProducto, lineaDeCategoria } from '@/lib/sitio/portafolio'
+import { obtenerContenidoSitio, obtenerProductoWeb, obtenerReferenciasWeb } from '@/lib/queries/sitio'
+import type { ProductoWeb } from '@/types/sitio'
+import ListaReferencias from '@/components/sitio/ListaReferencias'
+import { imagenProducto, lineaDeProducto, type Linea } from '@/lib/sitio/portafolio'
 import { TarjetaPortafolio } from '@/components/sitio/portafolio-ui'
-import { texto, especificaciones } from '@/lib/sitio/contenido'
+import { especificaciones } from '@/lib/sitio/contenido'
 import { SITIO_URL, urlWhatsapp } from '@/lib/sitio/config'
 import GaleriaProducto from '@/components/sitio/GaleriaProducto'
 import { BloqueAgregarCotizacion } from '@/components/sitio/BotonAgregarCotizacion'
@@ -17,20 +19,32 @@ interface Props {
   params: { slug: string }
 }
 
+/**
+ * Texto de apoyo cuando el producto no tiene descripción en el ERP: así la
+ * ficha nunca queda vacía para el cliente ni para Google.
+ */
+function descripcionAutomatica(producto: ProductoWeb, linea?: Linea): string {
+  const nombre = nombreLegible(producto.nombre)
+  const marca = producto.marca ? ` marca ${producto.marca}` : ''
+  const lineaTxt = linea ? ` Hace parte de nuestra línea de ${linea.nombre.toLowerCase()}: ${linea.resumen.charAt(0).toLowerCase()}${linea.resumen.slice(1)}` : ''
+  return `${nombre}${marca} para empresas, con entrega en Cali y despacho a toda Colombia.${lineaTxt} Lo cotizamos según la cantidad que necesites y te enviamos la cotización formal por WhatsApp o correo.`
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const producto = await obtenerProductoWeb(params.slug)
   if (!producto) return { title: 'Producto no encontrado' }
 
-  const descripcion =
-    producto.descripcion?.slice(0, 160) ??
-    `${producto.nombre} disponible en Abastecer Empresarial. Cotiza sin compromiso por WhatsApp.`
+  const linea = lineaDeProducto(producto.nombre, producto.categoria_slug, producto.categoria_nombre)
+  const nombre = nombreLegible(producto.nombre)
+  const base = producto.descripcion?.trim() || descripcionAutomatica(producto, linea)
+  const descripcion = base.length > 158 ? `${base.slice(0, 155).replace(/\s+\S*$/, '')}…` : base
 
   return {
-    title: nombreLegible(producto.nombre),
+    title: `${nombre} en Cali`,
     description: descripcion,
     alternates: { canonical: `/catalogo/${producto.slug}` },
     openGraph: {
-      title: nombreLegible(producto.nombre),
+      title: `${nombre} | Abastecer Empresarial`,
       description: descripcion,
       url: `${SITIO_URL}/catalogo/${producto.slug}`,
       images: producto.imagen_url ? [{ url: producto.imagen_url }] : undefined,
@@ -42,9 +56,12 @@ export default async function PaginaProducto({ params }: Props) {
   const producto = await obtenerProductoWeb(params.slug)
   if (!producto) notFound()
 
-  const contenido = await obtenerContenidoSitio()
-  const linea = lineaDeCategoria(producto.categoria_slug, producto.categoria_nombre)
+  const [contenido, todas] = await Promise.all([obtenerContenidoSitio(), obtenerReferenciasWeb()])
+  const linea = lineaDeProducto(producto.nombre, producto.categoria_slug, producto.categoria_nombre)
   const destacados = linea ? linea.sublineas.flatMap((s) => s.productos).filter((p) => !p.foto).slice(0, 4) : []
+  const hermanos = linea ? todas.filter((r) => r.linea === linea.slug && r.slug !== producto.slug) : []
+  const relacionados = hermanos.slice(0, 12)
+  const descripcionTexto = producto.descripcion?.trim() || descripcionAutomatica(producto, linea)
 
   const fotos = [producto.imagen_url, ...producto.imagenes].filter(
     (f): f is string => typeof f === 'string' && f.trim() !== ''
@@ -55,23 +72,32 @@ export default async function PaginaProducto({ params }: Props) {
     producto.codigo ? ` (${producto.codigo})` : ''
   }\n${SITIO_URL}/catalogo/${producto.slug}`
 
-  const datosEstructurados = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: producto.nombre,
-    sku: producto.codigo,
-    description: producto.descripcion ?? undefined,
-    brand: producto.marca ? { '@type': 'Brand', name: producto.marca } : undefined,
-    category: producto.categoria_nombre ?? undefined,
-    image: fotos.length > 0 ? fotos : `${SITIO_URL}/og-abastecer.png`,
-    offers: {
-      '@type': 'Offer',
-      availability: 'https://schema.org/InStock',
-      priceCurrency: 'COP',
-      url: `${SITIO_URL}/catalogo/${producto.slug}`,
-      seller: { '@type': 'Organization', name: texto(contenido, 'marca_nombre') },
+  const url = `${SITIO_URL}/catalogo/${producto.slug}`
+  const datosEstructurados = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: nombreLegible(producto.nombre),
+      sku: producto.codigo || undefined,
+      description: descripcionTexto,
+      brand: producto.marca ? { '@type': 'Brand', name: producto.marca } : undefined,
+      category: linea?.nombre ?? producto.categoria_nombre ?? undefined,
+      image: fotos.length > 0 ? fotos : `${SITIO_URL}/og-abastecer.png`,
+      url,
     },
-  }
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Inicio', item: SITIO_URL },
+        { '@type': 'ListItem', position: 2, name: 'Líneas', item: `${SITIO_URL}/soluciones` },
+        ...(linea
+          ? [{ '@type': 'ListItem', position: 3, name: linea.nombre, item: `${SITIO_URL}/soluciones/${linea.slug}` }]
+          : []),
+        { '@type': 'ListItem', position: linea ? 4 : 3, name: nombreLegible(producto.nombre), item: url },
+      ],
+    },
+  ]
 
   return (
     <>
@@ -163,11 +189,9 @@ export default async function PaginaProducto({ params }: Props) {
               {nombreLegible(producto.nombre)}
             </h1>
 
-            {producto.descripcion ? (
-              <p className="mt-5 whitespace-pre-line text-[15.5px] leading-relaxed text-acero-600">
-                {producto.descripcion}
-              </p>
-            ) : null}
+            <p className="mt-5 whitespace-pre-line text-[15.5px] leading-relaxed text-acero-600">
+              {descripcionTexto}
+            </p>
 
             {/* Nota de precio */}
             <div className="mt-7 flex gap-3 rounded-2xl border border-oro-200 bg-oro-50 p-4">
@@ -251,6 +275,31 @@ export default async function PaginaProducto({ params }: Props) {
                   </div>
                 ))}
               </dl>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {/* Más referencias reales de la misma línea */}
+      {linea && relacionados.length > 0 ? (
+        <section className="border-t border-marca-100 bg-marca-50/40 py-14">
+          <div className="mx-auto max-w-7xl px-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 className="font-marca text-2xl font-extrabold tracking-tight text-marca-900">
+                Otras referencias de {linea.corto}
+              </h2>
+              {hermanos.length > relacionados.length ? (
+                <Link
+                  href={`/soluciones/${linea.slug}#referencias`}
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-verde-700 transition hover:gap-2.5"
+                >
+                  Ver las {hermanos.length + 1} referencias
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : null}
+            </div>
+            <div className="mt-7">
+              <ListaReferencias referencias={relacionados} />
             </div>
           </div>
         </section>
