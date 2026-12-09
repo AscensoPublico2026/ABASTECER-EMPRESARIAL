@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { Menu, X, Phone, Mail, ClipboardList, Search, LogIn } from 'lucide-react'
+import { Menu, X, Phone, Mail, ClipboardList, LogIn } from 'lucide-react'
 import { IconoWhatsapp } from './IconosRedes'
 import { useCotizacion } from './CotizacionProvider'
 import { MENU_SITIO } from '@/lib/sitio/config'
@@ -109,14 +109,7 @@ export default function HeaderSitio({
           </nav>
 
           <div className="flex items-center gap-2">
-            <Link
-              href="/catalogo"
-              className="hidden h-10 w-10 items-center justify-center rounded-xl border border-marca-100 text-acero-500 transition hover:border-marca-200 hover:text-marca-900 sm:flex lg:hidden"
-              aria-label="Buscar en el catálogo"
-            >
-              <Search className="h-4 w-4" />
-            </Link>
-
+            {cargado && totalReferencias > 0 ? (
             <Link
               href="/cotizacion"
               className="relative flex h-10 items-center gap-2 rounded-full border border-marca-100 px-4 text-sm font-semibold text-marca-900 transition hover:border-verde-200 hover:bg-verde-50"
@@ -129,6 +122,7 @@ export default function HeaderSitio({
                 </span>
               ) : null}
             </Link>
+            ) : null}
 
             <a
               href={urlWhatsapp}

@@ -3,15 +3,12 @@ import Link from 'next/link'
 import { nombreLegible } from '@/lib/sitio/formato'
 import { notFound } from 'next/navigation'
 import { ChevronRight, ShieldCheck, Truck, ReceiptText, Info, ArrowRight } from 'lucide-react'
-import {
-  obtenerContenidoSitio,
-  obtenerProductoWeb,
-  obtenerRelacionadosWeb,
-} from '@/lib/queries/sitio'
+import { obtenerContenidoSitio, obtenerProductoWeb } from '@/lib/queries/sitio'
+import { imagenProducto, lineaDeCategoria } from '@/lib/sitio/portafolio'
+import { TarjetaPortafolio } from '@/components/sitio/portafolio-ui'
 import { texto, especificaciones } from '@/lib/sitio/contenido'
 import { SITIO_URL, urlWhatsapp } from '@/lib/sitio/config'
 import GaleriaProducto from '@/components/sitio/GaleriaProducto'
-import TarjetaProducto from '@/components/sitio/TarjetaProducto'
 import { BloqueAgregarCotizacion } from '@/components/sitio/BotonAgregarCotizacion'
 import { IconoWhatsapp } from '@/components/sitio/IconosRedes'
 import IconoSitio from '@/components/sitio/IconoSitio'
@@ -45,17 +42,16 @@ export default async function PaginaProducto({ params }: Props) {
   const producto = await obtenerProductoWeb(params.slug)
   if (!producto) notFound()
 
-  const [contenido, relacionados] = await Promise.all([
-    obtenerContenidoSitio(),
-    obtenerRelacionadosWeb(producto, 4),
-  ])
+  const contenido = await obtenerContenidoSitio()
+  const linea = lineaDeCategoria(producto.categoria_slug, producto.categoria_nombre)
+  const destacados = linea ? linea.sublineas.flatMap((s) => s.productos).filter((p) => !p.foto).slice(0, 4) : []
 
   const fotos = [producto.imagen_url, ...producto.imagenes].filter(
     (f): f is string => typeof f === 'string' && f.trim() !== ''
   )
   const especs = especificaciones(producto.ficha)
 
-  const mensajeWhatsapp = `Hola, quiero cotizar este producto de su catálogo web:\n\n${producto.nombre}${
+  const mensajeWhatsapp = `Hola, quiero cotizar este producto de su página web:\n\n${producto.nombre}${
     producto.codigo ? ` (${producto.codigo})` : ''
   }\n${SITIO_URL}/catalogo/${producto.slug}`
 
@@ -94,17 +90,14 @@ export default async function PaginaProducto({ params }: Props) {
             Inicio
           </Link>
           <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-          <Link href="/catalogo" className="shrink-0 transition hover:text-verde-700">
-            Catálogo
+          <Link href="/soluciones" className="shrink-0 transition hover:text-verde-700">
+            Líneas
           </Link>
-          {producto.categoria_slug ? (
+          {linea ? (
             <>
               <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-              <Link
-                href={`/catalogo?linea=${producto.categoria_slug}`}
-                className="shrink-0 transition hover:text-verde-700"
-              >
-                {producto.categoria_nombre}
+              <Link href={`/soluciones/${linea.slug}`} className="shrink-0 transition hover:text-verde-700">
+                {linea.nombre}
               </Link>
             </>
           ) : null}
@@ -117,23 +110,40 @@ export default async function PaginaProducto({ params }: Props) {
         <div className="mx-auto grid max-w-7xl gap-10 px-6 lg:grid-cols-2 lg:gap-14">
           {/* Galeria */}
           <div>
-            <GaleriaProducto
-              imagenes={fotos}
-              nombre={producto.nombre}
-              icono={producto.categoria_icono}
-            />
+            {fotos.length > 0 || !linea ? (
+              <GaleriaProducto imagenes={fotos} nombre={producto.nombre} icono={producto.categoria_icono} />
+            ) : (
+              <div className="relative flex aspect-square w-full flex-col overflow-hidden rounded-[28px] bg-[#f3f3f3]">
+                <div className="flex min-h-0 flex-1 items-end justify-center gap-3 px-6 pt-12">
+                  {linea.portada.slice(0, 3).map((img, k) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={img}
+                      src={imagenProducto(img)}
+                      alt=""
+                      className={`w-auto max-w-[31%] object-contain drop-shadow-[0_12px_12px_rgba(13,27,42,0.18)] ${k === 0 ? 'max-h-[78%]' : 'max-h-[58%]'}`}
+                    />
+                  ))}
+                </div>
+                <div className="m-4 rounded-2xl bg-white px-5 py-4">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#16823c]">Línea {linea.numero}</p>
+                  <p className="mt-1 font-marca text-[15px] font-bold text-marca-900">{linea.nombre}</p>
+                  <p className="mt-0.5 text-[12.5px] text-acero-500">Imagen referencial de la línea. Te confirmamos la referencia exacta en la cotización.</p>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Informacion */}
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              {producto.categoria_nombre ? (
+              {linea ? (
                 <Link
-                  href={`/catalogo?linea=${producto.categoria_slug}`}
+                  href={`/soluciones/${linea.slug}`}
                   className="inline-flex items-center gap-1.5 rounded-full bg-marca-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-marca-700 transition hover:bg-verde-50 hover:text-verde-700"
                 >
                   <IconoSitio nombre={producto.categoria_icono} className="h-3.5 w-3.5" />
-                  {producto.categoria_nombre}
+                  {linea.nombre}
                 </Link>
               ) : null}
               {producto.codigo ? (
@@ -167,7 +177,7 @@ export default async function PaginaProducto({ params }: Props) {
                   Precio según cotización
                 </p>
                 <p className="mt-1 text-[13px] leading-relaxed text-acero-600">
-                  {texto(contenido, 'catalogo_nota')}
+                  Los precios se cotizan según cantidad, especificaciones y condiciones de entrega. Escríbenos y te enviamos la cotización formal.
                 </p>
               </div>
             </div>
@@ -246,28 +256,25 @@ export default async function PaginaProducto({ params }: Props) {
         </section>
       ) : null}
 
-      {/* Relacionados */}
-      {relacionados.length > 0 ? (
+      {/* Productos de la línea (portafolio) */}
+      {linea && destacados.length > 0 ? (
         <section className="border-t border-marca-100 bg-white py-16">
           <div className="mx-auto max-w-7xl px-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 className="font-marca text-2xl font-extrabold tracking-tight text-marca-900">
-                También te puede interesar
+                Más de la línea {linea.nombre}
               </h2>
-              {producto.categoria_slug ? (
-                <Link
-                  href={`/catalogo?linea=${producto.categoria_slug}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-verde-700 transition hover:gap-2.5"
-                >
-                  Ver toda la línea
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              ) : null}
+              <Link
+                href={`/soluciones/${linea.slug}`}
+                className="inline-flex items-center gap-1.5 text-sm font-bold text-verde-700 transition hover:gap-2.5"
+              >
+                Ver toda la línea
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
-
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {relacionados.map((relacionado) => (
-                <TarjetaProducto key={relacionado.id} producto={relacionado} />
+            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {destacados.map((p) => (
+                <TarjetaPortafolio key={p.imagen} producto={p} />
               ))}
             </div>
           </div>

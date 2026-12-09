@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
-import { obtenerContenidoSitio, obtenerLineasWeb } from '@/lib/queries/sitio'
+import { obtenerContenidoSitio } from '@/lib/queries/sitio'
 import { urlWhatsapp } from '@/lib/sitio/config'
 import {
   DISENO,
@@ -41,11 +41,11 @@ export default async function PaginaLinea({ params }: { params: { slug: string }
   const linea = lineaPorSlug(params.slug)
   if (!linea) notFound()
 
-  const [contenido, lineasWeb] = await Promise.all([obtenerContenidoSitio(), obtenerLineasWeb(true)])
+  const contenido = await obtenerContenidoSitio()
   const indice = LINEAS.findIndex((l) => l.slug === linea.slug)
   const anterior = LINEAS[(indice - 1 + LINEAS.length) % LINEAS.length]
   const siguiente = LINEAS[(indice + 1) % LINEAS.length]
-  const referencias = lineasWeb.filter((l) => linea.catalogo.includes(l.slug))
+  const referencias: { slug: string; nombre: string; total_productos: number }[] = []
   const sectores = SECTORES.filter((s) => s.lineas.includes(linea.slug))
   const extra = ['identificacion-y-promocionales', 'fechas-especiales-y-diseno'].includes(linea.slug) ? 1 : 0
   const grande = linea.sublineas.length + extra > 1

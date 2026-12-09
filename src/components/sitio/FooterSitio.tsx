@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { MapPin, Phone, Mail, Truck, ArrowUpRight } from 'lucide-react'
+import { MapPin, Phone, Mail, Truck } from 'lucide-react'
 import { IconoWhatsapp, IconoRed } from './IconosRedes'
 import { MENU_SITIO, redesSociales, urlCorreo, urlTelefono, urlWhatsapp } from '@/lib/sitio/config'
 import { texto } from '@/lib/sitio/contenido'
@@ -78,15 +78,7 @@ export default function FooterSitio({
                   </Link>
                 </li>
               ))}
-              <li>
-                <Link
-                  href="/catalogo"
-                  className="inline-flex items-center gap-1 font-semibold text-oro-400 transition hover:text-oro-300"
-                >
-                  Catálogo de referencias
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
-              </li>
+
             </ul>
           </div>
 
@@ -103,11 +95,6 @@ export default function FooterSitio({
                   </Link>
                 </li>
               ))}
-              <li>
-                <Link href="/cotizacion" className="transition hover:text-oro-400">
-                  Mi lista de cotización
-                </Link>
-              </li>
             </ul>
           </div>
 

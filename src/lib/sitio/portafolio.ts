@@ -482,3 +482,31 @@ export const TOTAL_REFERENCIAS = LINEAS.reduce(
   (n, l) => n + l.sublineas.reduce((m, s) => m + s.productos.length, 0),
   0
 )
+
+/**
+ * Relaciona una categoría del ERP (catálogo de referencias) con la línea del
+ * portafolio que la muestra en el sitio. Se usa para que una ficha de producto
+ * que llega desde Google lleve a su línea y tome sus fotos cuando no tiene propias.
+ */
+export function lineaDeCategoria(slugCategoria?: string | null, nombreCategoria?: string | null): Linea | undefined {
+  const t = `${slugCategoria ?? ''} ${nombreCategoria ?? ''}`
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+  const reglas: [RegExp, string][] = [
+    [/calzado|bota/, 'calzado-de-seguridad'],
+    [/altura|arnes/, 'trabajo-en-alturas'],
+    [/epp|proteccion/, 'proteccion-personal-epp'],
+    [/dotacion|uniforme/, 'dotacion'],
+    [/extintor|incendio|emergencia/, 'incendios-y-emergencias'],
+    [/senal/, 'senalizacion-y-demarcacion'],
+    [/caneca|contenedor/, 'canecas-y-contenedores'],
+    [/ergonom|tecnolog/, 'ergonomia-y-tecnologia'],
+    [/estanter|almacen/, 'estanterias-y-almacenamiento'],
+    [/identific|promocional|carne/, 'identificacion-y-promocionales'],
+    [/papeler|aseo|limpieza|cafeter|oficina/, 'papeleria-aseo-y-cafeteria'],
+    [/ancheta|fecha|diseno/, 'fechas-especiales-y-diseno'],
+  ]
+  const regla = reglas.find(([re]) => re.test(t))
+  return regla ? lineaPorSlug(regla[1]) : undefined
+}
