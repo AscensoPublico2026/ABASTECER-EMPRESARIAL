@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next'
-import { obtenerLineasWeb, obtenerSlugsCatalogo } from '@/lib/queries/sitio'
+import { obtenerSlugsCatalogo } from '@/lib/queries/sitio'
 import { SITIO_URL } from '@/lib/sitio/config'
 import { LINEAS } from '@/lib/sitio/portafolio'
 
@@ -18,20 +18,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly' as const,
       priority: 0.85,
     })),
-    { url: `${SITIO_URL}/catalogo`, lastModified: ahora, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${SITIO_URL}/sectores`, lastModified: ahora, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITIO_URL}/nosotros`, lastModified: ahora, changeFrequency: 'monthly', priority: 0.7 },
     { url: `${SITIO_URL}/contacto`, lastModified: ahora, changeFrequency: 'monthly', priority: 0.8 },
   ]
 
-  const [lineas, productos] = await Promise.all([obtenerLineasWeb(true), obtenerSlugsCatalogo()])
+  const productos = await obtenerSlugsCatalogo()
 
-  const deLineas: MetadataRoute.Sitemap = lineas.map((linea) => ({
-    url: `${SITIO_URL}/catalogo?linea=${linea.slug}`,
-    lastModified: ahora,
-    changeFrequency: 'weekly',
-    priority: 0.7,
-  }))
+
 
   const deProductos: MetadataRoute.Sitemap = productos
     .filter((p) => p.slug)
@@ -42,5 +36,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.6,
     }))
 
-  return [...fijas, ...deLineas, ...deProductos]
+  return [...fijas, ...deProductos]
 }

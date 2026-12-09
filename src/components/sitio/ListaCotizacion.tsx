@@ -30,7 +30,7 @@ export default function ListaCotizacion({ numeroWhatsapp }: { numeroWhatsapp: st
           lista y te preparamos la cotización según tus cantidades y especificaciones.
         </p>
         <Link
-          href="/catalogo"
+          href="/soluciones"
           className="mt-6 inline-flex items-center gap-2 rounded-xl bg-marca-900 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-marca-800"
         >
           <Package className="h-4 w-4" />
@@ -128,7 +128,7 @@ export default function ListaCotizacion({ numeroWhatsapp }: { numeroWhatsapp: st
             Enviar lista por WhatsApp
           </a>
           <Link
-            href="/catalogo"
+            href="/soluciones"
             className="inline-flex items-center gap-2 rounded-xl border border-marca-200 bg-white px-5 py-3 text-sm font-semibold text-marca-900 transition hover:bg-marca-50"
           >
             <Plus className="h-4 w-4" />
