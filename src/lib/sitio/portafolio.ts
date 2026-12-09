@@ -510,3 +510,28 @@ export function lineaDeCategoria(slugCategoria?: string | null, nombreCategoria?
   const regla = reglas.find(([re]) => re.test(t))
   return regla ? lineaPorSlug(regla[1]) : undefined
 }
+
+/**
+ * Línea del portafolio de un producto del ERP. Primero mira el NOMBRE del
+ * producto (una bota quedó en la categoría EPP pero su línea es Calzado) y,
+ * si no dice nada, usa su categoría.
+ */
+export function lineaDeProducto(
+  nombre: string,
+  slugCategoria?: string | null,
+  nombreCategoria?: string | null
+): Linea | undefined {
+  const t = ` ${nombre} `.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  const reglas: [RegExp, string][] = [
+    [/\b(botas?|zapatos?|calzado|botin(es)?)\b/, 'calzado-de-seguridad'],
+    [/arnes|eslinga|linea de vida|mosqueton|anclaje|trabajo en altura/, 'trabajo-en-alturas'],
+    [/extintor|botiquin|camilla|detector de humo|contra incendio/, 'incendios-y-emergencias'],
+    [/senal|\baviso|\bconos?\b|demarcacion|cinta de peligro|cinta de precaucion/, 'senalizacion-y-demarcacion'],
+    [/caneca|contenedor|punto ecologico/, 'canecas-y-contenedores'],
+    [/estanteri|locker|entrepano/, 'estanterias-y-almacenamiento'],
+    [/\bcarnet?s?\b|portacarn|lanyard|escarapela/, 'identificacion-y-promocionales'],
+    [/ancheta/, 'fechas-especiales-y-diseno'],
+  ]
+  const regla = reglas.find(([re]) => re.test(t))
+  return regla ? lineaPorSlug(regla[1]) : lineaDeCategoria(slugCategoria, nombreCategoria)
+}

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
-import { obtenerContenidoSitio } from '@/lib/queries/sitio'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { obtenerContenidoSitio, obtenerReferenciasWeb } from '@/lib/queries/sitio'
+import ListaReferencias from '@/components/sitio/ListaReferencias'
 import { urlWhatsapp } from '@/lib/sitio/config'
 import {
   DISENO,
@@ -41,11 +42,11 @@ export default async function PaginaLinea({ params }: { params: { slug: string }
   const linea = lineaPorSlug(params.slug)
   if (!linea) notFound()
 
-  const contenido = await obtenerContenidoSitio()
+  const [contenido, todas] = await Promise.all([obtenerContenidoSitio(), obtenerReferenciasWeb()])
+  const referencias = todas.filter((r) => r.linea === linea.slug)
   const indice = LINEAS.findIndex((l) => l.slug === linea.slug)
   const anterior = LINEAS[(indice - 1 + LINEAS.length) % LINEAS.length]
   const siguiente = LINEAS[(indice + 1) % LINEAS.length]
-  const referencias: { slug: string; nombre: string; total_productos: number }[] = []
   const sectores = SECTORES.filter((s) => s.lineas.includes(linea.slug))
   const extra = ['identificacion-y-promocionales', 'fechas-especiales-y-diseno'].includes(linea.slug) ? 1 : 0
   const grande = linea.sublineas.length + extra > 1
@@ -181,45 +182,41 @@ export default async function PaginaLinea({ params }: { params: { slug: string }
             />
           ) : null}
 
-          {/* Referencias publicadas + sectores */}
-          {referencias.length > 0 || sectores.length > 0 ? (
-            <div className="grid gap-4 border-t border-[#e3e6ea] py-10 lg:grid-cols-2">
-              {referencias.length > 0 ? (
-                <div className="rounded-[22px] bg-[#f6f7f8] p-6 sm:p-7">
-                  <p className="flex items-center gap-2 font-marca text-[16px] font-bold text-marca-900">
-                    <Search className="h-4 w-4 text-[#16823c]" />
-                    Busca referencias específicas
-                  </p>
-                  <p className="mt-1.5 text-[14px] text-acero-500">Consulta las referencias publicadas en nuestro catálogo en línea.</p>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {referencias.map((r) => (
-                      <Link
-                        key={r.slug}
-                        href={`/catalogo?linea=${r.slug}`}
-                        className="rounded-full border border-[#d8dbde] bg-white px-4 py-2 text-[13px] font-semibold text-marca-900 transition hover:border-marca-900"
-                      >
-                        {r.nombre} <span className="text-acero-400">({r.total_productos})</span>
-                      </Link>
-                    ))}
-                  </div>
+          {/* Referencias reales del ERP: cada producto creado aparece aquí solo */}
+          {referencias.length > 0 ? (
+            <section id="referencias" className="scroll-mt-28 border-t border-[#e3e6ea] py-10 lg:py-14">
+              <p className="flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#16823c]">
+                <Marca />
+                {linea.corto} · Referencias
+              </p>
+              <h2 className="mt-3 font-marca text-[1.75rem] font-extrabold leading-tight tracking-[-0.01em] text-marca-900 sm:text-[2.1rem]">
+                Referencias que manejamos en {linea.corto}
+              </h2>
+              <p className="mt-2 max-w-3xl text-[15px] text-acero-500">
+                Entra a cada referencia para ver su detalle y cotizarla. Si no ves la que necesitas, escríbenos: la conseguimos.
+              </p>
+              <div className="mt-8">
+                <ListaReferencias referencias={referencias} />
+              </div>
+            </section>
+          ) : null}
+
+          {sectores.length > 0 ? (
+            <div className="border-t border-[#e3e6ea] py-10">
+              <div className="rounded-[22px] bg-[#f6f7f8] p-6 sm:p-7">
+                <p className="font-marca text-[16px] font-bold text-marca-900">Ideal para</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {sectores.map((s) => (
+                    <Link
+                      key={s.nombre}
+                      href={`/sectores#${s.icono}`}
+                      className="rounded-full bg-marca-900 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#16823c]"
+                    >
+                      {s.nombre}
+                    </Link>
+                  ))}
                 </div>
-              ) : null}
-              {sectores.length > 0 ? (
-                <div className="rounded-[22px] bg-[#f6f7f8] p-6 sm:p-7">
-                  <p className="font-marca text-[16px] font-bold text-marca-900">Ideal para</p>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {sectores.map((s) => (
-                      <Link
-                        key={s.nombre}
-                        href={`/sectores#${s.icono}`}
-                        className="rounded-full bg-marca-900 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#16823c]"
-                      >
-                        {s.nombre}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
+              </div>
             </div>
           ) : null}
 
