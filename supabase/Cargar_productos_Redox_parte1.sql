@@ -8,24 +8,54 @@
 -- Cada producto queda marcado en "notas" como: Proveedor Redox · Ref. XXXX
 -- ============================================================
 
--- 1. Categorías nuevas (solo se crean si no existen)
-insert into public.categorias_producto (nombre, orden) values
-  ('Botiquin', 10), ('Pinateria', 11), ('Mobiliario', 12), ('Electrodomesticos', 13), ('Ferreteria', 14)
-on conflict (nombre) do nothing;
+-- 1. Ubicar (o crear si no existen) las categorías donde van los productos.
+--    Busca por nombre en tus categorías actuales, así no se duplican.
+create temp table if not exists _rdx_cat (cat text primary key, id uuid);
+truncate _rdx_cat;
 
-update public.categorias_producto set
-  nombre_web = case nombre
-    when 'Botiquin' then 'Botiquín y primeros auxilios'
-    when 'Pinateria' then 'Juguetería y piñatería'
-    when 'Mobiliario' then 'Mobiliario y ergonomía'
-    when 'Electrodomesticos' then 'Electrodomésticos y equipos'
-    when 'Ferreteria' then 'Ferretería y jardinería' end,
-  icono = case nombre
-    when 'Botiquin' then 'hospital' when 'Pinateria' then 'estrella' when 'Mobiliario' then 'edificio'
-    when 'Electrodomesticos' then 'rayo' when 'Ferreteria' then 'llave' end,
-  visible_web = true
-where nombre in ('Botiquin', 'Pinateria', 'Mobiliario', 'Electrodomesticos', 'Ferreteria')
-  and (nombre_web is null or nombre_web = '' or nombre = 'Ferreteria');
+do $$
+declare
+  m record;
+  encontrada uuid;
+begin
+  for m in
+    select * from (values
+      ('Aseo',              array['aseo'],                         'Aseo y limpieza',              'escoba',   20),
+      ('Papeleria',         array['papeler'],                      'Papelería',                    'papel',    21),
+      ('Tecnologia',        array['tecnolog', 'computo'],          'Tecnología',                   'portatil', 22),
+      ('Pinateria',         array['pinater', 'jugueter'],          'Juguetería y piñatería',       'estrella', 23),
+      ('Cafeteria',         array['cafeter'],                      'Cafetería',                    'cafe',     24),
+      ('Botiquin',          array['botiqu', 'primeros auxilios'],  'Botiquín y primeros auxilios', 'hospital', 25),
+      ('Ferreteria',        array['ferreter'],                     'Ferretería y jardinería',      'llave',    26),
+      ('EPP',               array['epp', 'proteccion personal'],   'EPP - Protección personal',    'casco',    27),
+      ('Electrodomesticos', array['electrodom'],                   'Electrodomésticos y equipos',  'rayo',     28),
+      ('Mobiliario',        array['mobiliar'],                     'Mobiliario y ergonomía',       'edificio', 29)
+    ) as t(cat, patrones, nombre_web, icono, orden)
+  loop
+    select c.id into encontrada
+    from public.categorias_producto c
+    where exists (
+      select 1 from unnest(m.patrones) pat
+      where lower(translate(coalesce(c.nombre, '') || ' ' || coalesce(c.nombre_web, ''),
+                            'áéíóúñÁÉÍÓÚÑ', 'aeiounAEIOUN')) like '%' || pat || '%'
+    )
+    order by c.visible_web desc, length(c.nombre)
+    limit 1;
+
+    if encontrada is null then
+      insert into public.categorias_producto (nombre, orden, nombre_web, icono, visible_web)
+      values (m.cat, m.orden, m.nombre_web, m.icono, true)
+      on conflict (nombre) do update set visible_web = true
+      returning id into encontrada;
+    else
+      update public.categorias_producto set visible_web = true where id = encontrada;
+    end if;
+
+    insert into _rdx_cat values (m.cat, encontrada)
+    on conflict (cat) do update set id = excluded.id;
+  end loop;
+end;
+$$;
 
 -- 2. Productos
 insert into public.productos
@@ -691,7 +721,7 @@ from (values
 (654,'0208101','TOALLA MANOS FAMIL 73748 X6 ECOLÓGICO HD 120MTS','Aseo','https://ecommerce.redox.com.co/backend/admin/backend/web/archivosDelCliente/items/images/20240620081239-Categorias-Aseo-y-Cuidado-Personal-TOALLA-DE-MANOS-FAMILIA-73747--X-6--ROLLOS-DE-120-MT-ECOLOGICO--1876202406200812396753.png','Unidad','Este producto lo puedes usar con el dispensador 83150. La unión de sus dos hojas proporciona la absorbencia, resistencia y suavidad adecuada.',19),
 (655,'0503103','TOALLA MANOS FAMILA 73577 (200246) DOBLE HOJA Z X150 BLANCA','Aseo','https://ecommerce.redox.com.co/backend/admin/backend/web/archivosDelCliente/items/images/20250613104351-Categorias-Aseo-y-Cuidado-Personal-TOALLA-MANOS-FAMILA-73577-DOBLE-HOJA-Z-X150-MT-BLANCA-1602202506131043519347.jpg','Unidad','TOALLA MANOS FAMILA 73577 (200246) DOBLE HOJA Z X150 BLANCA Proporciona la resistencia adecuada para un secado de manos.',19)
 ) as r(n, ref, nombre, cat, img, unidad, descr, iva)
-join public.categorias_producto c on c.nombre = r.cat
+join _rdx_cat c on c.cat = r.cat
 cross join (
   select coalesce(max(cast(regexp_replace(codigo, '[^0-9]', '', 'g') as integer)), 0) as base
   from public.productos where codigo ~ '^PRD-[0-9]+$'
