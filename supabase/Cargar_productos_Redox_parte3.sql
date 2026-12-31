@@ -8,24 +8,54 @@
 -- Cada producto queda marcado en "notas" como: Proveedor Redox · Ref. XXXX
 -- ============================================================
 
--- 1. Categorías nuevas (solo se crean si no existen)
-insert into public.categorias_producto (nombre, orden) values
-  ('Botiquin', 10), ('Pinateria', 11), ('Mobiliario', 12), ('Electrodomesticos', 13), ('Ferreteria', 14)
-on conflict (nombre) do nothing;
+-- 1. Ubicar (o crear si no existen) las categorías donde van los productos.
+--    Busca por nombre en tus categorías actuales, así no se duplican.
+create temp table if not exists _rdx_cat (cat text primary key, id uuid);
+truncate _rdx_cat;
 
-update public.categorias_producto set
-  nombre_web = case nombre
-    when 'Botiquin' then 'Botiquín y primeros auxilios'
-    when 'Pinateria' then 'Juguetería y piñatería'
-    when 'Mobiliario' then 'Mobiliario y ergonomía'
-    when 'Electrodomesticos' then 'Electrodomésticos y equipos'
-    when 'Ferreteria' then 'Ferretería y jardinería' end,
-  icono = case nombre
-    when 'Botiquin' then 'hospital' when 'Pinateria' then 'estrella' when 'Mobiliario' then 'edificio'
-    when 'Electrodomesticos' then 'rayo' when 'Ferreteria' then 'llave' end,
-  visible_web = true
-where nombre in ('Botiquin', 'Pinateria', 'Mobiliario', 'Electrodomesticos', 'Ferreteria')
-  and (nombre_web is null or nombre_web = '' or nombre = 'Ferreteria');
+do $$
+declare
+  m record;
+  encontrada uuid;
+begin
+  for m in
+    select * from (values
+      ('Aseo',              array['aseo'],                         'Aseo y limpieza',              'escoba',   20),
+      ('Papeleria',         array['papeler'],                      'Papelería',                    'papel',    21),
+      ('Tecnologia',        array['tecnolog', 'computo'],          'Tecnología',                   'portatil', 22),
+      ('Pinateria',         array['pinater', 'jugueter'],          'Juguetería y piñatería',       'estrella', 23),
+      ('Cafeteria',         array['cafeter'],                      'Cafetería',                    'cafe',     24),
+      ('Botiquin',          array['botiqu', 'primeros auxilios'],  'Botiquín y primeros auxilios', 'hospital', 25),
+      ('Ferreteria',        array['ferreter'],                     'Ferretería y jardinería',      'llave',    26),
+      ('EPP',               array['epp', 'proteccion personal'],   'EPP - Protección personal',    'casco',    27),
+      ('Electrodomesticos', array['electrodom'],                   'Electrodomésticos y equipos',  'rayo',     28),
+      ('Mobiliario',        array['mobiliar'],                     'Mobiliario y ergonomía',       'edificio', 29)
+    ) as t(cat, patrones, nombre_web, icono, orden)
+  loop
+    select c.id into encontrada
+    from public.categorias_producto c
+    where exists (
+      select 1 from unnest(m.patrones) pat
+      where lower(translate(coalesce(c.nombre, '') || ' ' || coalesce(c.nombre_web, ''),
+                            'áéíóúñÁÉÍÓÚÑ', 'aeiounAEIOUN')) like '%' || pat || '%'
+    )
+    order by c.visible_web desc, length(c.nombre)
+    limit 1;
+
+    if encontrada is null then
+      insert into public.categorias_producto (nombre, orden, nombre_web, icono, visible_web)
+      values (m.cat, m.orden, m.nombre_web, m.icono, true)
+      on conflict (nombre) do update set visible_web = true
+      returning id into encontrada;
+    else
+      update public.categorias_producto set visible_web = true where id = encontrada;
+    end if;
+
+    insert into _rdx_cat values (m.cat, encontrada)
+    on conflict (cat) do update set id = excluded.id;
+  end loop;
+end;
+$$;
 
 -- 2. Productos
 insert into public.productos
@@ -691,7 +721,7 @@ from (values
 (1964,'021121','SILLA PLAST RIMAX S/B WENGUE 7201 SP','Mobiliario','https://ecommerce.redox.com.co/backend/admin/backend/web/archivosDelCliente/items/images/Categorias-Mobiliario-y-Ergonomia-SILLA-PLAST-RIMAX-SB-WENGUE-7201-SP-202220210813134302.jpg','Unidad',null,19),
 (1965,'7604303','SILLA PLASTICA RIMAX INFANTIL ESTRELLA','Mobiliario','https://ecommerce.redox.com.co/backend/admin/backend/web/archivosDelCliente/items/images/Mobiliario-de-Oficina-Mobiliario-SILLA-PLASTICA-RIMAX-INFANTIL-ESTRELLA-2696.jpg','Unidad','Verde lima, azul, roja, rosada, naranja, blanca. Silla de clásico diseño, resistente a golpes, no se oxida, gracias a su liviana estructura, es fácil de transportar. Aproximadamente 30 cm',19)
 ) as r(n, ref, nombre, cat, img, unidad, descr, iva)
-join public.categorias_producto c on c.nombre = r.cat
+join _rdx_cat c on c.cat = r.cat
 cross join (
   select coalesce(max(cast(regexp_replace(codigo, '[^0-9]', '', 'g') as integer)), 0) as base
   from public.productos where codigo ~ '^PRD-[0-9]+$'
