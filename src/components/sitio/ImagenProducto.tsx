@@ -27,7 +27,7 @@ export default function ImagenProducto({
         alt={alto}
         loading={prioritaria ? 'eager' : 'lazy'}
         decoding="async"
-        className={clsx('h-full w-full object-cover', className)}
+        className={clsx('h-full w-full', !className?.includes('object-') && 'object-cover', className)}
       />
     )
   }

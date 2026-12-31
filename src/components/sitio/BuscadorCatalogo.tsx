@@ -9,7 +9,7 @@ import { Search, X, Loader2 } from 'lucide-react'
  * Escribe y filtra solo (sin dar clic en nada). Si el visitante tiene el
  * JavaScript desactivado, el formulario funciona igual con el boton Buscar.
  */
-export default function BuscadorCatalogo({ valorInicial = '' }: { valorInicial?: string }) {
+export default function BuscadorCatalogo({ valorInicial = '', ruta = '/productos' }: { valorInicial?: string; ruta?: string }) {
   const router = useRouter()
   const parametros = useSearchParams()
   const [valor, setValor] = useState(valorInicial)
@@ -37,7 +37,7 @@ export default function BuscadorCatalogo({ valorInicial = '' }: { valorInicial?:
 
       const consulta = actuales.toString()
       iniciarTransicion(() => {
-        router.replace(consulta ? `/catalogo?${consulta}` : '/catalogo', { scroll: false })
+        router.replace(consulta ? `${ruta}?${consulta}` : ruta, { scroll: false })
       })
     }, 350)
 
@@ -47,7 +47,7 @@ export default function BuscadorCatalogo({ valorInicial = '' }: { valorInicial?:
 
   return (
     <form
-      action="/catalogo"
+      action={ruta}
       method="get"
       onSubmit={(e) => e.preventDefault()}
       className="relative"
@@ -59,15 +59,11 @@ export default function BuscadorCatalogo({ valorInicial = '' }: { valorInicial?:
         name="q"
         value={valor}
         onChange={(e) => setValor(e.target.value)}
-        placeholder="Busca un producto: casco, guantes, overol, papel..."
+        placeholder="Busca un producto: balde, guantes, resma, café, silla…"
         autoComplete="off"
         className="h-14 w-full rounded-2xl border border-marca-100 bg-white pl-12 pr-24 text-base text-marca-900 shadow-tarjeta outline-none transition placeholder:text-acero-400 focus:border-verde-400 focus:ring-4 focus:ring-verde-100"
         aria-label="Buscar productos en el catálogo"
       />
-
-      {parametros.get('linea') ? (
-        <input type="hidden" name="linea" value={parametros.get('linea') ?? ''} />
-      ) : null}
 
       <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
         {pendiente ? <Loader2 className="h-4 w-4 animate-spin text-verde-600" /> : null}

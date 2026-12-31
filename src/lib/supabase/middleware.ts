@@ -13,6 +13,7 @@ const RUTAS_PUBLICAS_EXACTAS = ['/', '/robots.txt', '/sitemap.xml', '/manifest.w
 
 const RUTAS_PUBLICAS_PREFIJO = [
   '/catalogo',
+  '/productos',
   '/nosotros',
   '/contacto',
   '/cotizacion',

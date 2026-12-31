@@ -60,7 +60,10 @@ export default async function PaginaProducto({ params }: Props) {
   const linea = lineaDeProducto(producto.nombre, producto.categoria_slug, producto.categoria_nombre)
   const destacados = linea ? linea.sublineas.flatMap((s) => s.productos).filter((p) => !p.foto).slice(0, 4) : []
   const hermanos = linea ? todas.filter((r) => r.linea === linea.slug && r.slug !== producto.slug) : []
-  const relacionados = hermanos.slice(0, 12)
+  const relacionados = [
+    ...hermanos.filter((r) => r.categoria_slug === producto.categoria_slug),
+    ...hermanos.filter((r) => r.categoria_slug !== producto.categoria_slug),
+  ].slice(0, 12)
   const descripcionTexto = producto.descripcion?.trim() || descripcionAutomatica(producto, linea)
 
   const fotos = [producto.imagen_url, ...producto.imagenes].filter(
@@ -290,10 +293,10 @@ export default async function PaginaProducto({ params }: Props) {
               </h2>
               {hermanos.length > relacionados.length ? (
                 <Link
-                  href={`/soluciones/${linea.slug}#referencias`}
+                  href={producto.categoria_slug ? `/productos/${producto.categoria_slug}` : `/soluciones/${linea.slug}#referencias`}
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-verde-700 transition hover:gap-2.5"
                 >
-                  Ver las {hermanos.length + 1} referencias
+                  Ver más productos
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               ) : null}

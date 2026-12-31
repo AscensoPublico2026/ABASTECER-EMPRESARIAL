@@ -496,6 +496,9 @@ export function lineaDeCategoria(slugCategoria?: string | null, nombreCategoria?
   const reglas: [RegExp, string][] = [
     [/calzado|bota/, 'calzado-de-seguridad'],
     [/altura|arnes/, 'trabajo-en-alturas'],
+    [/botiquin|primeros auxilios/, 'incendios-y-emergencias'],
+    [/pinater|jugueter/, 'fechas-especiales-y-diseno'],
+    [/mobiliario|electrodom/, 'ergonomia-y-tecnologia'],
     [/epp|proteccion/, 'proteccion-personal-epp'],
     [/dotacion|uniforme/, 'dotacion'],
     [/extintor|incendio|emergencia/, 'incendios-y-emergencias'],
