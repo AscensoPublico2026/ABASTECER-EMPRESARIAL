@@ -17,7 +17,7 @@ export default function TarjetaProducto({
       {/* Imagen con overlay al hover */}
       <Link
         href={`/catalogo/${producto.slug}`}
-        className="relative block aspect-[4/3] overflow-hidden bg-[#f3f3f3]"
+        className="relative block aspect-square overflow-hidden bg-white"
       >
         <div className="h-full w-full transition-transform duration-700 ease-out group-hover:scale-110">
           <ImagenProducto
@@ -25,6 +25,7 @@ export default function TarjetaProducto({
             alto={producto.nombre}
             icono={producto.categoria_icono}
             prioritaria={prioritaria}
+            className="object-contain p-4 sm:p-6"
           />
         </div>
 
@@ -56,29 +57,31 @@ export default function TarjetaProducto({
       </Link>
 
       {/* Contenido */}
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex flex-1 flex-col p-3.5 sm:p-5">
         {producto.marca ? (
           <p className="mb-2 text-[10px] font-black uppercase tracking-[0.15em] text-verde-600">
             {producto.marca}
           </p>
         ) : null}
 
-        <h3 className="font-marca text-[15px] font-bold leading-snug text-marca-900 transition-colors group-hover:text-verde-700">
+        <h3 className="font-marca text-[13px] font-bold sm:text-[15px] leading-snug text-marca-900 transition-colors group-hover:text-verde-700">
           <Link href={`/catalogo/${producto.slug}`}>
             {nombreLegible(producto.nombre)}
           </Link>
         </h3>
 
         {producto.descripcion ? (
-          <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-acero-500">
-            {producto.descripcion}
-          </p>
+          <div className="hidden sm:block">
+            <p className="mt-2.5 line-clamp-2 text-[12.5px] leading-relaxed text-acero-500">
+              {producto.descripcion}
+            </p>
+          </div>
         ) : null}
 
         {/* Separador y acciones */}
         <div className="mt-auto border-t border-marca-50 pt-4 mt-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-acero-400">
+            <span className="hidden text-[11px] font-semibold text-acero-400 sm:inline">
               Precio según cotización
             </span>
             <BotonAgregarRapido

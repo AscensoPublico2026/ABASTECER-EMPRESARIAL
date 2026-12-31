@@ -43,7 +43,18 @@ export default async function PaginaLinea({ params }: { params: { slug: string }
   if (!linea) notFound()
 
   const [contenido, todas] = await Promise.all([obtenerContenidoSitio(), obtenerReferenciasWeb()])
-  const referencias = todas.filter((r) => r.linea === linea.slug)
+  const deLaLinea = todas.filter((r) => r.linea === linea.slug)
+  const referencias = deLaLinea.slice(0, 24)
+  const categoriasLinea = Array.from(
+    deLaLinea.reduce((m, r) => {
+      if (r.categoria_slug) {
+        const c = m.get(r.categoria_slug) ?? { slug: r.categoria_slug, nombre: r.categoria_nombre ?? r.categoria_slug, total: 0 }
+        c.total += 1
+        m.set(r.categoria_slug, c)
+      }
+      return m
+    }, new Map<string, { slug: string; nombre: string; total: number }>()).values()
+  ).sort((a, b) => b.total - a.total)
   const indice = LINEAS.findIndex((l) => l.slug === linea.slug)
   const anterior = LINEAS[(indice - 1 + LINEAS.length) % LINEAS.length]
   const siguiente = LINEAS[(indice + 1) % LINEAS.length]
@@ -198,6 +209,23 @@ export default async function PaginaLinea({ params }: { params: { slug: string }
               <div className="mt-8">
                 <ListaReferencias referencias={referencias} />
               </div>
+              {deLaLinea.length > referencias.length || categoriasLinea.length > 0 ? (
+                <div className="mt-6 flex flex-wrap items-center gap-2">
+                  <span className="mr-1 text-[13px] font-semibold text-acero-500">
+                    Ver todos ({deLaLinea.length.toLocaleString('es-CO')}):
+                  </span>
+                  {categoriasLinea.map((c) => (
+                    <Link
+                      key={c.slug}
+                      href={`/productos/${c.slug}`}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-marca-900 px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#16823c]"
+                    >
+                      {c.nombre} <span className="text-white/60">({c.total})</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
             </section>
           ) : null}
 

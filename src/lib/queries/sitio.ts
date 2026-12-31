@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache'
 import { createPublicSupabaseClient } from '@/lib/supabase/public'
 import type { Contenido, LineaWeb, ProductoWeb } from '@/types/sitio'
 import { lineaDeProducto } from '@/lib/sitio/portafolio'
@@ -81,6 +82,23 @@ export async function obtenerLineasWeb(soloConProductos = false): Promise<LineaW
   }
 }
 
+/**
+ * Convierte lo que escribe el visitante en patrones por palabra: "balde 10
+ * litros" encuentra "BALDE PLASTICO 10 LITROS". Las vocales se vuelven
+ * comodín para que "jabon" encuentre "JABÓN" y "ecologico" a "ECOLÓGICO".
+ */
+function patronesBusqueda(texto: string): string[] {
+  return texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9ñ\s]/g, ' ')
+    .split(/\s+/)
+    .filter((p) => p.length > 0)
+    .slice(0, 6)
+    .map((p) => `%${p.replace(/[aeiouñ]/g, '_')}%`)
+}
+
 interface FiltrosCatalogo {
   busqueda?: string
   linea?: string
@@ -99,12 +117,8 @@ export async function buscarCatalogoWeb({
     const supabase = createPublicSupabaseClient()
     let consulta = supabase.from('catalogo_web').select(FILAS_CATALOGO, { count: 'exact' })
 
-    const termino = busqueda.trim()
-    if (termino) {
-      const patron = `%${termino.replace(/[%,]/g, ' ')}%`
-      consulta = consulta.or(
-        `nombre.ilike.${patron},descripcion.ilike.${patron},codigo.ilike.${patron},marca.ilike.${patron}`
-      )
+    for (const patron of patronesBusqueda(busqueda)) {
+      consulta = consulta.ilike('nombre', patron)
     }
     if (linea.trim()) {
       consulta = consulta.eq('categoria_slug', linea.trim())
@@ -193,19 +207,36 @@ export async function obtenerRelacionadosWeb(
 /** Todos los slugs publicados (para generar el sitemap) */
 export async function obtenerSlugsCatalogo(): Promise<{ slug: string; categoria_slug: string | null }[]> {
   try {
-    const supabase = createPublicSupabaseClient()
-    const { data } = await supabase
-      .from('catalogo_web')
-      .select('slug, categoria_slug')
-      .order('nombre')
-      .limit(5000)
-    return (data ?? []).map((p) => ({
+    const filas = await leerTodo('slug, categoria_slug')
+    return filas.map((p) => ({
       slug: String(p.slug),
       categoria_slug: (p.categoria_slug as string | null) ?? null,
     }))
   } catch {
     return []
   }
+}
+
+/**
+ * Lee TODA la vista catalogo_web en bloques de 1.000 (el máximo que entrega
+ * Supabase por consulta), para que ningún producto se quede por fuera.
+ */
+async function leerTodo(columnas: string): Promise<Record<string, unknown>[]> {
+  const supabase = createPublicSupabaseClient()
+  const filas: Record<string, unknown>[] = []
+  for (let desde = 0; desde < 20000; desde += 1000) {
+    const { data, error } = await supabase
+      .from('catalogo_web')
+      .select(columnas)
+      .order('destacado_web', { ascending: false })
+      .order('nombre', { ascending: true })
+      .order('id', { ascending: true })
+      .range(desde, desde + 999)
+    if (error || !data) break
+    filas.push(...(data as unknown as Record<string, unknown>[]))
+    if (data.length < 1000) break
+  }
+  return filas
 }
 
 /** Cuantos productos hay publicados en total */
@@ -229,36 +260,41 @@ export interface ReferenciaWeb {
   marca: string | null
   imagen_url: string | null
   linea: string | null
+  categoria_slug: string | null
+  categoria_nombre: string | null
 }
 
 /**
  * Todas las referencias publicadas, cada una con la línea del portafolio a la
  * que pertenece. Así cualquier producto que se cree en el ERP aparece solo en
- * la página de su línea y queda enlazado para Google.
+ * la página de su línea y queda enlazado para Google. Se guarda en caché 5
+ * minutos para no leer miles de filas en cada visita.
  */
-export async function obtenerReferenciasWeb(): Promise<ReferenciaWeb[]> {
-  try {
-    const supabase = createPublicSupabaseClient()
-    const { data } = await supabase
-      .from('catalogo_web')
-      .select('slug, codigo, nombre, marca, imagen_url, categoria_slug, categoria_nombre')
-      .order('destacado_web', { ascending: false })
-      .order('nombre', { ascending: true })
-      .limit(5000)
-    return (data ?? []).map((p) => ({
-      slug: String(p.slug ?? ''),
-      nombre: String(p.nombre ?? ''),
-      codigo: String(p.codigo ?? ''),
-      marca: (p.marca as string | null) ?? null,
-      imagen_url: (p.imagen_url as string | null) ?? null,
-      linea:
-        lineaDeProducto(
-          String(p.nombre ?? ''),
-          p.categoria_slug as string | null,
-          p.categoria_nombre as string | null
-        )?.slug ?? null,
-    })).filter((r) => r.slug)
-  } catch {
-    return []
-  }
-}
+export const obtenerReferenciasWeb = unstable_cache(
+  async (): Promise<ReferenciaWeb[]> => {
+    try {
+      const filas = await leerTodo('slug, codigo, nombre, marca, imagen_url, categoria_slug, categoria_nombre')
+      return filas
+        .map((p) => ({
+          slug: String(p.slug ?? ''),
+          nombre: String(p.nombre ?? ''),
+          codigo: String(p.codigo ?? ''),
+          marca: (p.marca as string | null) ?? null,
+          imagen_url: (p.imagen_url as string | null) ?? null,
+          categoria_slug: (p.categoria_slug as string | null) ?? null,
+          categoria_nombre: (p.categoria_nombre as string | null) ?? null,
+          linea:
+            lineaDeProducto(
+              String(p.nombre ?? ''),
+              p.categoria_slug as string | null,
+              p.categoria_nombre as string | null
+            )?.slug ?? null,
+        }))
+        .filter((r) => r.slug)
+    } catch {
+      return []
+    }
+  },
+  ['referencias-web-v1'],
+  { revalidate: 300 }
+)

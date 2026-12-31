@@ -19,6 +19,7 @@ export const SITIO_URL = (
 export const MENU_SITIO = [
   { nombre: 'Inicio', href: '/' },
   { nombre: 'Líneas', href: '/soluciones' },
+  { nombre: 'Productos', href: '/productos' },
   { nombre: 'Sectores', href: '/sectores' },
   { nombre: 'Nosotros', href: '/nosotros' },
   { nombre: 'Contacto', href: '/contacto' },
